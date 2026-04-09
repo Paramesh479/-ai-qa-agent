@@ -1,9 +1,9 @@
 # AI-QA Agent
 
-### AI-powered end-to-end testing system using Claude AI, Postman MCP and Playwright
+### AI-powered end-to-end testing system using Groq + Llama 3.3 (free), Postman MCP and Playwright
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![Claude AI](https://img.shields.io/badge/Claude_AI-claude--sonnet--4--5-blueviolet?style=flat-square&logo=anthropic&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-Llama_3.3_70B-F55036?style=flat-square&logo=groq&logoColor=white)
 ![Playwright](https://img.shields.io/badge/Playwright-Browser_Automation-2EAD33?style=flat-square&logo=playwright&logoColor=white)
 ![Postman](https://img.shields.io/badge/Postman-API_Testing-FF6C37?style=flat-square&logo=postman&logoColor=white)
 ![GitHub](https://img.shields.io/badge/GitHub-Repo-181717?style=flat-square&logo=github&logoColor=white)
@@ -12,7 +12,7 @@
 
 ## Description
 
-AI-QA Agent is a fully autonomous quality assurance system that uses Claude AI as its reasoning engine to plan, execute, and analyse tests against live web applications — without writing a single test script manually. It combines the Anthropic SDK, Postman MCP for API-layer testing, and Playwright MCP for browser-level UI automation. Given a plain-English requirement, the system generates structured test cases, fires real HTTP requests against REST APIs, controls a Chromium browser to simulate user flows, captures screenshots at every step, and produces a professional HTML report with Claude-written bug summaries — all in one pipeline.
+AI-QA Agent is a fully autonomous quality assurance system that uses Groq's free Llama 3.3 70B model as its reasoning engine to plan, execute, and analyse tests against live web applications — without writing a single test script manually. It combines the Groq SDK (free API, no credit card needed), Postman MCP for API-layer testing, and Playwright MCP for browser-level UI automation. Given a plain-English requirement, the system generates structured test cases, fires real HTTP requests against REST APIs, controls a Chromium browser to simulate user flows, captures screenshots at every step, and produces a professional HTML report with AI-written bug summaries — all in one pipeline.
 
 ---
 
@@ -22,7 +22,7 @@ AI-QA Agent is a fully autonomous quality assurance system that uses Claude AI a
 You (plain-English goal)
         │
         ▼
-  Claude AI (brain)
+  Groq AI — Llama 3.3 70B (brain, free)
   ┌─────────────────────────────────────────────┐
   │  Understands requirements, writes verdicts, │
   │  analyses failures, generates bug reports   │
@@ -110,12 +110,13 @@ playwright install chromium
 Create a `.env` file in the project root:
 
 ```env
-ANTHROPIC_API_KEY=sk-ant-your-key-here
+GROQ_API_KEY=gsk_your-key-here
+GROQ_MODEL=llama-3.3-70b-versatile
 AE_EMAIL=your-email@example.com
 AE_PASSWORD=YourPassword
 ```
 
-> Get your API key at [console.anthropic.com](https://console.anthropic.com)
+> Get your **free** Groq API key at [console.groq.com](https://console.groq.com) — no credit card required
 
 ### Step 5 — Run the agents (in order)
 
@@ -243,7 +244,7 @@ The generated report includes:
 
 ## Resume Bullet
 
-> **Built an end-to-end AI-powered QA automation system** using Claude AI + MCP (Postman MCP + Playwright MCP) that autonomously generates test cases from plain-English requirements, executes live API and browser UI tests against a real web application, and produces professional HTML reports with Claude-written bug analysis — achieving 88% pass rate on automationexercise.com across 8 test cases with zero manual test scripting.
+> **Built an end-to-end AI-powered QA automation system** using free AI via Groq API (Llama 3.3 70B) + MCP (Postman MCP + Playwright MCP) that autonomously generates test cases from plain-English requirements, executes live API and browser UI tests against a real web application, and produces professional HTML reports with AI-written bug analysis — achieving 88% pass rate on automationexercise.com across 8 test cases with zero manual test scripting and zero API cost.
 
 ---
 

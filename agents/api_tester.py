@@ -3,7 +3,7 @@ import json
 import time
 import requests
 from datetime import datetime
-from anthropic import Anthropic
+from groq import Groq
 
 try:
     from dotenv import load_dotenv
@@ -11,7 +11,7 @@ try:
 except ImportError:
     pass
 
-client = Anthropic()
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 TS = datetime.now().strftime("%Y%m%d%H%M%S")
 
@@ -95,7 +95,7 @@ def call_endpoint(ep: dict) -> dict:
         }
 
 
-def analyze_with_claude(ep: dict, result: dict) -> tuple[str, str]:
+def analyze_with_groq(ep: dict, result: dict) -> tuple[str, str]:
     body_preview = result["response_body"]
     # Truncate large responses (e.g. product list) to keep prompt lean
     if isinstance(body_preview, dict):
@@ -123,12 +123,12 @@ Verdict rules:
 
 Reply with exactly one line: start with PASS or FAIL, then a colon, then one clear sentence."""
 
-    msg = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=120,
+    response = client.chat.completions.create(
+        model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
         messages=[{"role": "user", "content": prompt}],
+        max_tokens=120,
     )
-    raw = msg.content[0].text.strip()
+    raw = response.choices[0].message.content.strip()
     verdict = "PASS" if raw.upper().startswith("PASS") else "FAIL"
     return verdict, raw
 
@@ -146,7 +146,7 @@ def main():
         print(f"  --> {ep['method']} {ep['url']}")
 
         raw = call_endpoint(ep)
-        verdict, claude_analysis = analyze_with_claude(ep, raw)
+        verdict, claude_analysis = analyze_with_groq(ep, raw)
 
         sc_str = str(raw["status_code"]) if raw["status_code"] else "ERR"
         ms_str = str(raw["response_time_ms"]) if raw["response_time_ms"] else "—"

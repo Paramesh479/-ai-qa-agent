@@ -61,13 +61,13 @@ def load_json(path: Path, fallback: list) -> tuple:
 
 
 # ─────────────────────────────────────────────────────────────
-# Claude bug analysis — returns list of bug dicts
+# Groq bug analysis — returns list of bug dicts
 # ─────────────────────────────────────────────────────────────
 def analyze_failures_with_claude(failures: list) -> list:
     if not failures:
         return []
 
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
+    api_key = os.getenv("GROQ_API_KEY", "")
 
     # Graceful fallback when no key
     if not api_key:
@@ -82,15 +82,15 @@ def analyze_failures_with_claude(failures: list) -> list:
                 "steps":     "Run the test agent to reproduce.",
                 "expected":  "Test should pass with correct response.",
                 "actual":    f.get("claude_analysis") or f.get("notes") or "No details captured.",
-                "root_cause":"ANTHROPIC_API_KEY not set — automated root cause analysis unavailable.",
-                "fix":       "Set ANTHROPIC_API_KEY and re-run report_generator.py for Claude analysis.",
+                "root_cause":"Groq API key not set — using static summaries.",
+                "fix":       "Set GROQ_API_KEY in .env and re-run report_generator.py for AI analysis.",
                 "ai_powered": False,
             })
         return bugs
 
     try:
-        from anthropic import Anthropic
-        client = Anthropic()
+        from groq import Groq
+        client = Groq(api_key=api_key)
         bugs = []
 
         for f in failures:
@@ -118,12 +118,12 @@ Return ONLY a JSON object (no markdown, no explanation) with these keys:
   "fix": "suggested fix or next investigation step"
 }}"""
 
-            msg = client.messages.create(
-                model="claude-sonnet-4-5",
+            response = client.chat.completions.create(
+                model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
                 max_tokens=500,
                 messages=[{"role": "user", "content": prompt}],
             )
-            raw = msg.content[0].text.strip()
+            raw = response.choices[0].message.content.strip()
             # Strip markdown fences if present
             if raw.startswith("```"):
                 raw = raw.split("```")[1]
@@ -133,12 +133,12 @@ Return ONLY a JSON object (no markdown, no explanation) with these keys:
             data["test_id"]    = test_id
             data["ai_powered"] = True
             bugs.append(data)
-            print(f"    Claude analysed {test_id}: {data['severity']} / {data['priority']}")
+            print(f"    Groq analysed {test_id}: {data['severity']} / {data['priority']}")
 
         return bugs
 
     except Exception as e:
-        print(f"  [warn] Claude analysis failed: {e} — using static fallback")
+        print(f"  [warn] Groq analysis failed: {e} — using static fallback")
         bugs = []
         for f in failures:
             name = f.get("test_id") or "Unknown"
@@ -150,8 +150,8 @@ Return ONLY a JSON object (no markdown, no explanation) with these keys:
                 "steps":     "Re-run the relevant agent to reproduce.",
                 "expected":  "Test should pass.",
                 "actual":    f.get("claude_analysis") or f.get("notes") or "No details.",
-                "root_cause":"Analysis unavailable (Claude API error).",
-                "fix":       "Check API credits and re-run.",
+                "root_cause":"Analysis unavailable (Groq API error).",
+                "fix":       "Check GROQ_API_KEY and re-run.",
                 "ai_powered": False,
             })
         return bugs
