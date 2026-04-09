@@ -94,8 +94,13 @@ def tc001_login_valid(page: Page):
 def tc002_login_invalid(page: Page):
     print("  [UI-TC002] Login — wrong password (expects error message)")
 
-    # Logout first in case previous test left us authenticated
-    safe_goto(page, f"{BASE_URL}/logout")
+    # If still logged in from a previous test, click the nav logout link
+    logout_link = page.query_selector("a[href='/logout']")
+    if logout_link:
+        logout_link.click()
+        page.wait_for_load_state("domcontentloaded", timeout=15000)
+        time.sleep(1)
+
     safe_goto(page, f"{BASE_URL}/login")
     page.fill("input[data-qa='login-email']",    "wrong@gmail.com")
     page.fill("input[data-qa='login-password']", "wrongpass")
@@ -235,10 +240,53 @@ def main():
         page.on("dialog", lambda d: d.dismiss())
 
         try:
-            tc001_login_valid(page)
-            tc002_login_invalid(page)
-            tc003_products_page(page)
-            tc004_add_to_cart(page)
+            try:
+                tc001_login_valid(page)
+            except Exception as e:
+                results.append({
+                    "test_id": "UI-TC001",
+                    "flow": "Login",
+                    "scenario": "Login with valid credentials",
+                    "verdict": "FAIL",
+                    "notes": f"Script error: {str(e)}",
+                    "screenshot": ""
+                })
+
+            try:
+                tc002_login_invalid(page)
+            except Exception as e:
+                results.append({
+                    "test_id": "UI-TC002",
+                    "flow": "Login",
+                    "scenario": "Login with wrong password",
+                    "verdict": "FAIL",
+                    "notes": f"Script error: {str(e)}",
+                    "screenshot": ""
+                })
+
+            try:
+                tc003_products_page(page)
+            except Exception as e:
+                results.append({
+                    "test_id": "UI-TC003",
+                    "flow": "Products",
+                    "scenario": "Products page loads with visible product cards",
+                    "verdict": "FAIL",
+                    "notes": f"Script error: {str(e)}",
+                    "screenshot": ""
+                })
+
+            try:
+                tc004_add_to_cart(page)
+            except Exception as e:
+                results.append({
+                    "test_id": "UI-TC004",
+                    "flow": "Cart",
+                    "scenario": "Add first product to cart",
+                    "verdict": "FAIL",
+                    "notes": f"Script error: {str(e)}",
+                    "screenshot": ""
+                })
         finally:
             browser.close()
 
