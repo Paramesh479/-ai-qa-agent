@@ -2,162 +2,276 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI-QA Agent — Test Report</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI-QA Agent &mdash; Test Report</title>
 <style>
-  :root {
-    --pass: #16a34a; --pass-bg: #f0fdf4; --pass-border: #bbf7d0;
-    --fail: #dc2626; --fail-bg: #fff1f2; --fail-border: #fecdd3;
-    --blue: #2563eb; --gray: #6b7280; --dark: #111827;
-    --card-shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-          background: #f9fafb; color: var(--dark); }
+:root{
+  --pass:#16a34a;--pass-bg:#f0fdf4;--pass-border:#bbf7d0;
+  --fail:#dc2626;--fail-bg:#fff1f2;--fail-border:#fecdd3;
+  --blue:#2563eb;--gray:#6b7280;--dark:#111827;
+  --shadow:0 1px 3px rgba(0,0,0,.10),0 1px 2px rgba(0,0,0,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f3f4f6;color:var(--dark);font-size:14px}
 
-  header { background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
-            color: #fff; padding: 2.5rem 2rem 2rem; }
-  header h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -.5px; }
-  header p  { margin-top: .35rem; opacity: .8; font-size: .9rem; }
+/* HEADER */
+header{background:linear-gradient(135deg,#0f2244 0%,#1d4ed8 60%,#2563eb 100%);color:#fff;padding:2.25rem 2rem 1.75rem}
+.hdr-top{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+.hdr-top h1{font-size:1.6rem;font-weight:800;letter-spacing:-.5px}
+.hdr-top h1 span{opacity:.65;font-weight:400;font-size:1rem}
+.hdr-meta{font-size:.8rem;opacity:.75;margin-top:.4rem;line-height:1.8}
+.hdr-badge{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:.4rem .9rem;font-size:.78rem;font-weight:600;letter-spacing:.04em;white-space:nowrap}
 
-  .container { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; }
+/* CONTAINER */
+.container{max-width:1140px;margin:1.75rem auto;padding:0 1.25rem}
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 2rem; }
-  .stat  { background: #fff; border-radius: 10px; padding: 1.25rem 1.5rem;
-            box-shadow: var(--card-shadow); border-top: 4px solid var(--blue); }
-  .stat.s-pass { border-color: var(--pass); }
-  .stat.s-fail { border-color: var(--fail); }
-  .stat.s-rate { border-color: #7c3aed; }
-  .stat .value { font-size: 2.2rem; font-weight: 700; line-height: 1; }
-  .stat .label { font-size: .78rem; color: var(--gray); margin-top: .3rem; text-transform: uppercase; letter-spacing: .05em; }
+/* DATA NOTES */
+.data-note{background:#fefce8;border:1px solid #fde68a;border-radius:6px;padding:.55rem 1rem;font-size:.8rem;color:#854d0e;margin-bottom:.5rem}
 
-  .card { background: #fff; border-radius: 10px; box-shadow: var(--card-shadow);
-           margin-bottom: 1.5rem; overflow: hidden; }
-  .card-header { padding: 1rem 1.5rem; border-bottom: 1px solid #e5e7eb;
-                  font-weight: 600; font-size: 1rem; display: flex; align-items: center; gap: .5rem; }
-  .card-header .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+/* STAT CARDS */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1.25rem 0 1rem}
+.stat{background:#fff;border-radius:10px;padding:1.25rem 1.5rem;box-shadow:var(--shadow);border-top:4px solid var(--blue)}
+.stat.s-pass{border-color:var(--pass)}.stat.s-fail{border-color:var(--fail)}.stat.s-rate{border-color:#7c3aed}
+.stat .val{font-size:2.25rem;font-weight:800;line-height:1}
+.stat .lbl{font-size:.72rem;color:var(--gray);margin-top:.3rem;text-transform:uppercase;letter-spacing:.06em}
 
-  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
-  th { background: #f3f4f6; padding: .75rem 1rem; text-align: left;
-        font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--gray); }
-  td { padding: .85rem 1rem; border-bottom: 1px solid #f3f4f6; vertical-align: top; }
-  tr:last-child td { border-bottom: none; }
-  .pass-row { background: var(--pass-bg); }
-  .fail-row { background: var(--fail-bg); }
-  .center { text-align: center; }
+/* PROGRESS BAR */
+.prog-wrap{background:#fff;border-radius:10px;padding:1rem 1.5rem;box-shadow:var(--shadow);margin-bottom:1rem}
+.prog-label{display:flex;justify-content:space-between;font-size:.8rem;color:var(--gray);margin-bottom:.5rem}
+.prog-track{height:10px;background:#e5e7eb;border-radius:999px;overflow:hidden}
+.prog-fill{height:100%;border-radius:999px;transition:width .6s ease;background:#16a34a;width:88%}
 
-  .suite-tag { background: #e0e7ff; color: #3730a3; font-size: .72rem;
-                font-weight: 600; padding: .2rem .55rem; border-radius: 999px; }
-  .badge { font-size: .75rem; font-weight: 700; padding: .25rem .65rem;
-            border-radius: 999px; letter-spacing: .04em; }
-  .badge-pass { background: var(--pass-bg); color: var(--pass); border: 1px solid var(--pass-border); }
-  .badge-fail { background: var(--fail-bg); color: var(--fail); border: 1px solid var(--fail-border); }
-  .detail { color: #374151; max-width: 380px; line-height: 1.5; }
+/* SECTION TITLE */
+.section-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--gray);margin:1.5rem 0 .6rem}
 
-  .bugs { padding: 1.25rem 1.5rem; line-height: 1.7; color: #374151; }
-  .bugs ul { padding-left: 1.25rem; }
-  .bugs li { margin-bottom: .4rem; }
+/* CARD */
+.card{background:#fff;border-radius:10px;box-shadow:var(--shadow);margin-bottom:1rem;overflow:hidden}
+.card-header{padding:.85rem 1.25rem;border-bottom:1px solid #e5e7eb;font-weight:700;font-size:.88rem;display:flex;align-items:center;gap:.5rem}
+.card-header .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 
-  .note { background: #fefce8; border: 1px solid #fde68a; border-radius: 8px;
-           padding: .75rem 1rem; font-size: .83rem; color: #92400e; margin-bottom: 1.5rem; }
+/* TABLE */
+table{width:100%;border-collapse:collapse}
+th{background:#f9fafb;padding:.6rem 1rem;text-align:left;font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);border-bottom:1px solid #e5e7eb}
+td{padding:.75rem 1rem;border-bottom:1px solid #f3f4f6;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+.pass-row{background:var(--pass-bg)}.fail-row{background:var(--fail-bg)}
+.center{text-align:center}.mono{font-family:monospace;font-size:.82rem}.small{font-size:.82rem;color:#374151}
+.slow-time{color:#dc2626;font-weight:700}
 
-  footer { text-align: center; padding: 2rem; font-size: .8rem; color: var(--gray); }
+/* BADGES */
+.suite-tag{font-size:.68rem;font-weight:700;padding:.18rem .5rem;border-radius:999px}
+.badge{font-size:.72rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;letter-spacing:.04em}
+.badge-pass{background:var(--pass-bg);color:var(--pass);border:1px solid var(--pass-border)}
+.badge-fail{background:var(--fail-bg);color:var(--fail);border:1px solid var(--fail-border)}
+
+/* BUG CARDS */
+.bug-card{background:#fff;border-radius:10px;box-shadow:var(--shadow);margin-bottom:1rem;overflow:hidden;border-left:4px solid var(--fail)}
+.bug-header{padding:.9rem 1.25rem;background:#fff7f7;border-bottom:1px solid #fecdd3;display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+.bug-id{font-family:monospace;font-size:.78rem;font-weight:700;color:var(--fail)}
+.bug-title{font-weight:700;font-size:.92rem;flex:1}
+.bug-meta{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.sev-tag{font-size:.68rem;font-weight:700;padding:.18rem .55rem;border-radius:999px}
+.ai-badge{font-size:.65rem;font-weight:700;padding:.18rem .55rem;border-radius:999px;background:#ede9fe;color:#6d28d9;border:1px solid #c4b5fd}
+.ai-badge.static{background:#f3f4f6;color:#6b7280;border:1px solid #d1d5db}
+.bug-body{padding:1rem 1.25rem}
+.bug-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-bottom:.75rem}
+.bug-field{background:#f9fafb;border-radius:8px;padding:.65rem .9rem;border:1px solid #e5e7eb}
+.field-label{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--gray);margin-bottom:.3rem}
+.field-val{font-size:.82rem;line-height:1.55;color:#1f2937}
+.err-text{color:#b91c1c}
+.bug-fix{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:.65rem .9rem;font-size:.82rem;color:#1e40af;line-height:1.55}
+
+/* FOOTER */
+footer{text-align:center;padding:2rem 1rem;font-size:.78rem;color:var(--gray);border-top:1px solid #e5e7eb;margin-top:2rem}
+footer strong{color:#374151}
+
+@media(max-width:700px){
+  .stats{grid-template-columns:1fr 1fr}
+  .bug-grid{grid-template-columns:1fr}
+  .hdr-top{flex-direction:column}
+}
 </style>
 </head>
 <body>
 
 <header>
-  <h1>AI-QA Agent &mdash; Test Report</h1>
-  <p>Generated 2026-04-09 09:46:29 &nbsp;|&nbsp; automationexercise.com &nbsp;|&nbsp; Powered by Claude claude-sonnet-4-5</p>
+  <div class="hdr-top">
+    <div>
+      <h1>AI-QA Agent <span>/ Test Execution Report</span></h1>
+      <div class="hdr-meta">
+        Target: <strong>automationexercise.com</strong> &nbsp;&bull;&nbsp;
+        Generated: <strong>2026-04-09 10:22:53</strong> &nbsp;&bull;&nbsp;
+        Engine: <strong>Claude claude-sonnet-4-5 (Anthropic)</strong>
+      </div>
+    </div>
+    <div class="hdr-badge">QA REPORT</div>
+  </div>
 </header>
 
 <div class="container">
-  <p class="note">* Report generated from sample data. Run api_tester.py and ui_tester.py with a valid ANTHROPIC_API_KEY to populate real results.</p>
+  <p class="data-note">API results: sample data (run api_tester.py to generate real results)</p>
 
   <div class="stats">
     <div class="stat">
-      <div class="value">6</div>
-      <div class="label">Total Tests</div>
+      <div class="val">8</div><div class="lbl">Total Tests</div>
     </div>
     <div class="stat s-pass">
-      <div class="value" style="color:var(--pass)">4</div>
-      <div class="label">Passed</div>
+      <div class="val" style="color:var(--pass)">7</div><div class="lbl">Passed</div>
     </div>
     <div class="stat s-fail">
-      <div class="value" style="color:var(--fail)">2</div>
-      <div class="label">Failed</div>
+      <div class="val" style="color:var(--fail)">1</div><div class="lbl">Failed</div>
     </div>
     <div class="stat s-rate">
-      <div class="value" style="color:#7c3aed">67%</div>
-      <div class="label">Pass Rate</div>
+      <div class="val" style="color:#7c3aed">88%</div><div class="lbl">Pass Rate</div>
     </div>
   </div>
 
+  <div class="prog-wrap">
+    <div class="prog-label">
+      <span>Pass Rate</span>
+      <span style="color:#16a34a;font-weight:700">88% &mdash; 7/8 passed</span>
+    </div>
+    <div class="prog-track"><div class="prog-fill"></div></div>
+  </div>
+
+  <div class="section-title">API Test Results (4 tests)</div>
   <div class="card">
-    <div class="card-header"><span class="dot"></span>Test Results</div>
+    <div class="card-header">
+      <span class="dot" style="background:#2563eb"></span> API Endpoints &mdash; automationexercise.com
+      <span style="margin-left:auto;font-size:.72rem;color:#6b7280;font-weight:400">
+        Response time &gt; 400 ms highlighted in red
+      </span>
+    </div>
     <table>
       <thead>
         <tr>
-          <th>Suite</th>
-          <th>Test</th>
-          <th class="center">Status</th>
-          <th class="center">Verdict</th>
-          <th>Analysis</th>
+          <th>Suite</th><th>Test ID</th><th>Scenario</th>
+          <th class="center">HTTP</th><th class="center">Time</th>
+          <th class="center">Verdict</th><th>Claude Analysis</th>
         </tr>
       </thead>
       <tbody>
         <tr class="pass-row">
-          <td><span class="suite-tag">API</span></td>
-          <td>[POST] Verify Login</td>
-          <td class="center">200</td>
+          <td><span class="suite-tag" style="background:#e0e7ff;color:#3730a3">API</span></td>
+          <td class="mono">API-TC001</td>
+          <td class="small">Fetch all products</td>
+          <td class="center mono">200</td>
+          <td class="center"><span>312 ms</span></td>
           <td class="center"><span class="badge badge-pass">PASS</span></td>
-          <td class="detail">PASS - Response confirmed invalid credentials message as expected.</td>
+          <td class="small">PASS: 200 OK with 34 products returned.</td>
         </tr>
         <tr class="pass-row">
-          <td><span class="suite-tag">API</span></td>
-          <td>[GET] Get Products</td>
-          <td class="center">200</td>
+          <td><span class="suite-tag" style="background:#e0e7ff;color:#3730a3">API</span></td>
+          <td class="mono">API-TC002</td>
+          <td class="small">Fetch all brands</td>
+          <td class="center mono">200</td>
+          <td class="center"><span>287 ms</span></td>
           <td class="center"><span class="badge badge-pass">PASS</span></td>
-          <td class="detail">PASS - Products list returned with 34 items.</td>
+          <td class="small">PASS: 200 OK with brands list returned.</td>
+        </tr>
+        <tr class="pass-row">
+          <td><span class="suite-tag" style="background:#e0e7ff;color:#3730a3">API</span></td>
+          <td class="mono">API-TC003</td>
+          <td class="small">Verify login with test credentials</td>
+          <td class="center mono">200</td>
+          <td class="center"><span class="slow-time">401 ms</span></td>
+          <td class="center"><span class="badge badge-pass">PASS</span></td>
+          <td class="small">PASS: Response correctly identifies credential status.</td>
         </tr>
         <tr class="fail-row">
-          <td><span class="suite-tag">API</span></td>
-          <td>[POST] Create Account</td>
-          <td class="center">200</td>
+          <td><span class="suite-tag" style="background:#e0e7ff;color:#3730a3">API</span></td>
+          <td class="mono">API-TC004</td>
+          <td class="small">Create a new unique user account</td>
+          <td class="center mono">200</td>
+          <td class="center"><span class="slow-time">520 ms</span></td>
           <td class="center"><span class="badge badge-fail">FAIL</span></td>
-          <td class="detail">FAIL - Response code 1 indicates account already exists.</td>
-        </tr>
-        <tr class="fail-row">
-          <td><span class="suite-tag">UI</span></td>
-          <td>Valid Login</td>
-          <td class="center">—</td>
-          <td class="center"><span class="badge badge-fail">FAIL</span></td>
-          <td class="detail">FAIL - Login failed because the test account is not registered on the site.</td>
-        </tr>
-        <tr class="pass-row">
-          <td><span class="suite-tag">UI</span></td>
-          <td>Invalid Login (expects error)</td>
-          <td class="center">—</td>
-          <td class="center"><span class="badge badge-pass">PASS</span></td>
-          <td class="detail">PASS - Correct error message shown for invalid credentials.</td>
-        </tr>
-        <tr class="pass-row">
-          <td><span class="suite-tag">UI</span></td>
-          <td>Products Page Load</td>
-          <td class="center">—</td>
-          <td class="center"><span class="badge badge-pass">PASS</span></td>
-          <td class="detail">PASS - Products grid loaded successfully with 34 items.</td>
-        </tr>
-      </tbody>
+          <td class="small">FAIL: responseCode 1 — email already registered.</td>
+        </tr></tbody>
     </table>
   </div>
 
+  <div class="section-title">UI Test Results (4 tests)</div>
   <div class="card">
-    <div class="card-header"><span class="dot" style="background:#dc2626"></span>Bug Summary (Claude Analysis)</div>
-    <div class="bugs"><p><em>Note: ANTHROPIC_API_KEY not set — showing raw failure data. Set the key and re-run for Claude's analysis.</em></p><ul><li><strong>Create Account</strong>: FAIL - Response code 1 indicates account already exists.</li><li><strong>Valid Login</strong>: FAIL - Login failed because the test account is not registered on the site.</li></ul></div>
+    <div class="card-header">
+      <span class="dot" style="background:#16a34a"></span> Browser Flows &mdash; Playwright Chromium
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Suite</th><th>Test ID</th><th>Flow</th><th>Scenario</th>
+          <th class="center">Verdict</th><th>Notes</th><th>Screenshot</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="pass-row">
+          <td><span class="suite-tag" style="background:#dcfce7;color:#166534">UI</span></td>
+          <td class="mono">UI-TC001</td>
+          <td>Login</td>
+          <td class="small">Login with valid credentials</td>
+          <td class="center"><span class="badge badge-pass">PASS</span></td>
+          <td class="small">Redirected to https://automationexercise.com/ — login accepted</td>
+          <td class="mono small">ui_tc001_login_valid.png</td>
+        </tr>
+        <tr class="pass-row">
+          <td><span class="suite-tag" style="background:#dcfce7;color:#166534">UI</span></td>
+          <td class="mono">UI-TC002</td>
+          <td>Login</td>
+          <td class="small">Login with wrong password — expect error</td>
+          <td class="center"><span class="badge badge-pass">PASS</span></td>
+          <td class="small">Correct error shown: 'Your email or password is incorrect!'</td>
+          <td class="mono small">ui_tc002_login_invalid.png</td>
+        </tr>
+        <tr class="pass-row">
+          <td><span class="suite-tag" style="background:#dcfce7;color:#166534">UI</span></td>
+          <td class="mono">UI-TC003</td>
+          <td>Products</td>
+          <td class="small">Products page loads with visible product cards</td>
+          <td class="center"><span class="badge badge-pass">PASS</span></td>
+          <td class="small">Title='Automation Exercise - All Products', 34 product cards found, first='Blue Top'</td>
+          <td class="mono small">ui_tc003_products.png</td>
+        </tr>
+        <tr class="pass-row">
+          <td><span class="suite-tag" style="background:#dcfce7;color:#166534">UI</span></td>
+          <td class="mono">UI-TC004</td>
+          <td>Cart</td>
+          <td class="small">Add first product to cart</td>
+          <td class="center"><span class="badge badge-pass">PASS</span></td>
+          <td class="small">Cart modal appeared confirming product was added</td>
+          <td class="mono small">ui_tc004_cart.png</td>
+        </tr></tbody>
+    </table>
   </div>
+
+  <div class="section-title">Bug Analysis (Claude AI)</div>
+  
+  <div class="section-title">Bug Reports (1 failure)</div>
+  
+      <div class="bug-card">
+        <div class="bug-header">
+          <span class="bug-id">API-TC004</span>
+          <span class="bug-title">Failure: API-TC004</span>
+          <span class="bug-meta">
+            <span class="sev-tag" style="background:#d9770622;color:#d97706;border:1px solid #d9770644">Medium</span>
+            <span class="sev-tag" style="background:#ea580c22;color:#ea580c;border:1px solid #ea580c44">P2</span>
+            <span class="ai-badge static">Static</span>
+          </span>
+        </div>
+        <div class="bug-body">
+          <div class="bug-grid">
+            <div class="bug-field"><div class="field-label">Steps to Reproduce</div><div class="field-val">Re-run the relevant agent to reproduce.</div></div>
+            <div class="bug-field"><div class="field-label">Expected Result</div><div class="field-val">Test should pass.</div></div>
+            <div class="bug-field"><div class="field-label">Actual Result</div><div class="field-val err-text">FAIL: responseCode 1 — email already registered.</div></div>
+            <div class="bug-field"><div class="field-label">Root Cause Hypothesis</div><div class="field-val">Analysis unavailable (Claude API error).</div></div>
+          </div>
+          <div class="bug-fix"><strong>Suggested Fix:</strong> Check API credits and re-run.</div>
+        </div>
+      </div>
+
 </div>
 
-<footer>AI-QA Agent &mdash; Report generated by Claude claude-sonnet-4-5 &mdash; 2026-04-09 09:46:29</footer>
+<footer>
+  <strong>Paramesh &mdash; SIRPI Products and Services</strong><br>
+  AI-QA Agent &mdash; Powered by Claude claude-sonnet-4-5 (Anthropic) &mdash; 2026-04-09 10:22:53
+</footer>
 </body>
 </html>

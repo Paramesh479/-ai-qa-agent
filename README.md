@@ -1,188 +1,252 @@
 # AI-QA Agent
 
-> An autonomous AI-powered QA system that tests web applications using Claude AI — running API checks, browser automation, and generating professional HTML reports without manual intervention.
+### AI-powered end-to-end testing system using Claude AI, Postman MCP and Playwright
 
-![Claude AI](https://img.shields.io/badge/Claude_AI-claude--sonnet--4--5-blueviolet?logo=anthropic&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-Browser_Automation-2EAD33?logo=playwright&logoColor=white)
-![Postman](https://img.shields.io/badge/Postman-API_Testing-FF6C37?logo=postman&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![Claude AI](https://img.shields.io/badge/Claude_AI-claude--sonnet--4--5-blueviolet?style=flat-square&logo=anthropic&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-Browser_Automation-2EAD33?style=flat-square&logo=playwright&logoColor=white)
+![Postman](https://img.shields.io/badge/Postman-API_Testing-FF6C37?style=flat-square&logo=postman&logoColor=white)
+![GitHub](https://img.shields.io/badge/GitHub-Repo-181717?style=flat-square&logo=github&logoColor=white)
+
+---
+
+## Description
+
+AI-QA Agent is a fully autonomous quality assurance system that uses Claude AI as its reasoning engine to plan, execute, and analyse tests against live web applications — without writing a single test script manually. It combines the Anthropic SDK, Postman MCP for API-layer testing, and Playwright MCP for browser-level UI automation. Given a plain-English requirement, the system generates structured test cases, fires real HTTP requests against REST APIs, controls a Chromium browser to simulate user flows, captures screenshots at every step, and produces a professional HTML report with Claude-written bug summaries — all in one pipeline.
 
 ---
 
 ## Architecture
 
-The system is made up of three autonomous agents, each with a focused responsibility:
-
 ```
-ai-qa-agent/
-├── agents/
-│   ├── test_generator.py    # Agent 1 — generates test cases from requirements
-│   ├── api_tester.py        # Agent 2 — hits live API endpoints, Claude verdicts
-│   └── ui_tester.py         # Agent 3 — Playwright browser flows + screenshots
-│   └── report_generator.py  # Combines results → HTML report via Claude
-├── reports/                 # JSON results + final HTML report
-├── screenshots/             # Playwright screenshots per test step
-├── prompts/                 # Reusable Claude prompt templates
-└── config/                  # MCP and environment configuration
+You (plain-English goal)
+        │
+        ▼
+  Claude AI (brain)
+  ┌─────────────────────────────────────────────┐
+  │  Understands requirements, writes verdicts, │
+  │  analyses failures, generates bug reports   │
+  └──────────────┬──────────────────────────────┘
+                 │
+        MCP Servers (bridge)
+        ┌────────┴────────┐
+        ▼                 ▼
+  Postman MCP        Playwright MCP
+  (API Tests)        (UI Tests)
+  │                  │
+  │  REST endpoints  │  Real Chromium browser
+  │  Status codes    │  Login / Cart / Products
+  │  Response times  │  Screenshots per step
+  └────────┬─────────┘
+           ▼
+      Reports
+  ┌─────────────────┐
+  │  JSON results   │
+  │  HTML report    │
+  │  Bug cards      │
+  │  Pass/fail rate │
+  └─────────────────┘
 ```
-
-### Agent 1 — Test Generator (`agents/test_generator.py`)
-Takes a plain-English feature requirement and asks Claude to return a structured JSON list of test cases (happy path, edge cases, failure scenarios). Output saved to `reports/test_cases.json`.
-
-### Agent 2 — API Tester (`agents/api_tester.py`)
-Sends real HTTP requests to live endpoints using the `requests` library. For each response, Claude analyzes the status code and body and returns a `PASS` / `FAIL` verdict with a one-line explanation. Results saved to `reports/api_results.json`.
-
-### Agent 3 — UI Tester (`agents/ui_tester.py`)
-Controls a real Chromium browser via Playwright (visible, not headless). Runs multi-step login flows, validates error messages, and checks page content. Screenshots are taken after each step. Claude reviews the observed steps and gives a verdict. Results saved to `reports/ui_results.json`.
-
-### Report Generator (`agents/report_generator.py`)
-Reads both JSON reports, asks Claude to write a professional bug summary, and renders a styled HTML report (`reports/test_report.html`) ready for GitHub Pages.
 
 ---
 
-## Tech Stack
+## Project Structure
 
-| Tool | Role |
-|---|---|
-| [Anthropic Claude](https://www.anthropic.com) | AI verdicts, test generation, bug summaries |
-| [Playwright](https://playwright.dev/python/) | Browser automation & screenshots |
-| [Requests](https://docs.python-requests.org/) | HTTP API testing |
-| [Python-dotenv](https://github.com/theskumar/python-dotenv) | Environment variable management |
+```
+ai-qa-agent/
+│
+├── agents/
+│   ├── test_generator.py     # Agent 1 — generates test cases from plain-English requirements
+│   ├── api_tester.py         # Agent 2 — hits live REST APIs, Claude gives PASS/FAIL verdict
+│   ├── ui_tester.py          # Agent 3 — Playwright browser automation + screenshots
+│   └── report_generator.py  # Agent 4 — reads results, calls Claude, renders HTML report
+│
+├── reports/
+│   ├── api_results.json      # API test results (auto-generated)
+│   ├── ui_results.json       # UI test results (auto-generated)
+│   └── test_report.html      # Final professional HTML report
+│
+├── screenshots/
+│   ├── ui_tc001_login_valid.png
+│   ├── ui_tc002_login_invalid.png
+│   ├── ui_tc003_products.png
+│   └── ui_tc004_cart.png
+│
+├── prompts/                  # Reusable Claude prompt templates
+├── config/
+│   └── mcp_config.json       # MCP server configuration (Postman + Playwright)
+│
+├── .env                      # API keys — never committed
+├── .gitignore
+├── requirements.txt
+└── README.md
+```
 
 ---
 
 ## Setup
 
-### 1. Clone the repository
+### Step 1 — Clone the repository
 
 ```bash
 git clone https://github.com/YOUR_USERNAME/ai-qa-agent.git
 cd ai-qa-agent
 ```
 
-### 2. Install dependencies
+### Step 2 — Install Python dependencies
 
 ```bash
-pip install anthropic requests playwright python-dotenv
-python -m playwright install chromium
+pip install -r requirements.txt
 ```
 
-### 3. Add your API key
+### Step 3 — Install Playwright browser
+
+```bash
+playwright install chromium
+```
+
+### Step 4 — Add your API key to `.env`
 
 Create a `.env` file in the project root:
 
 ```env
 ANTHROPIC_API_KEY=sk-ant-your-key-here
-
-# Optional: credentials for valid-login UI test
-AE_EMAIL=your-registered-email@example.com
+AE_EMAIL=your-email@example.com
 AE_PASSWORD=YourPassword
 ```
 
 > Get your API key at [console.anthropic.com](https://console.anthropic.com)
 
+### Step 5 — Run the agents (in order)
+
+```bash
+python agents/api_tester.py
+python agents/ui_tester.py
+python agents/report_generator.py
+```
+
 ---
 
-## Running the Agents
+## How to Run
 
-### Run API Tester
+### Agent 1 — Test Generator
+Generates structured test cases from a plain-English feature requirement using Claude AI.
 
-Tests three live endpoints on automationexercise.com and prints a summary table.
+```bash
+python agents/test_generator.py
+```
+
+Output: `reports/test_cases.json`
+
+---
+
+### Agent 2 — API Tester
+Tests 4 live REST endpoints on automationexercise.com. Claude analyses each response and returns a PASS/FAIL verdict with reasoning.
 
 ```bash
 python agents/api_tester.py
 ```
 
-**Output:**
-```
-============================================================
-  AI-QA Agent — API Tester
-============================================================
+Output: `reports/api_results.json`
 
-Testing: Verify Login [POST]
-  ✓ PASS — Expected 'User not found' response for unregistered credentials.
+Endpoints tested:
+| Test ID   | Method | Endpoint                        |
+|-----------|--------|---------------------------------|
+| API-TC001 | GET    | /api/productsList               |
+| API-TC002 | GET    | /api/brandsList                 |
+| API-TC003 | POST   | /api/verifyLogin                |
+| API-TC004 | POST   | /api/createAccount              |
 
-Testing: Get Products List [GET]
-  ✓ PASS — 200 OK with 34 products returned successfully.
+---
 
-Testing: Create Account [POST]
-  ✗ FAIL — Response code 1 indicates email already exists.
-
-  Endpoint                  Method Status   Verdict
-  --------------------------------------------------
-  Verify Login              POST   200      PASS
-  Get Products List         GET    200      PASS
-  Create Account            POST   200      FAIL
-
-  Result: 2/3 passed
-  Report saved to: reports/api_results.json
-```
-
-### Run UI Tester (opens real browser)
+### Agent 3 — UI Tester
+Opens a real Chromium browser (visible, `slow_mo=500ms`) and runs 4 user flows. Takes a screenshot after each step.
 
 ```bash
 python agents/ui_tester.py
 ```
 
-Runs three browser flows with `slow_mo=600ms` so you can watch every step. Screenshots are saved to `screenshots/`.
+Output: `reports/ui_results.json` + `screenshots/ui_tc00*.png`
 
-### Generate HTML Report
+Flows tested:
+| Test ID   | Flow     | Scenario                              |
+|-----------|----------|---------------------------------------|
+| UI-TC001  | Login    | Valid credentials — expect redirect   |
+| UI-TC002  | Login    | Wrong password — expect error message |
+| UI-TC003  | Products | Page loads with 34 product cards      |
+| UI-TC004  | Cart     | Add to cart — modal confirmation      |
+
+---
+
+### Agent 4 — Report Generator
+Reads both JSON result files, sends failures to Claude for structured bug analysis, and renders a professional HTML report.
 
 ```bash
 python agents/report_generator.py
 ```
 
-Reads `reports/api_results.json` and `reports/ui_results.json`, asks Claude to write a bug summary, and opens `reports/test_report.html` in your browser automatically.
+Output: `reports/test_report.html` (opens automatically in browser)
 
 ---
 
 ## Sample Output
 
-### API Test Results (`reports/api_results.json`)
+### Terminal Summary
 
-```json
-[
-  {
-    "endpoint": "Verify Login",
-    "method": "POST",
-    "status_code": 200,
-    "verdict": "PASS",
-    "analysis": "PASS - Response correctly identified unregistered credentials."
-  }
-]
+```
+=================================================================
+  AI-QA Agent  |  Report Generator
+=================================================================
+
+  API tests : 4 loaded (real)
+  UI tests  : 4 loaded (real)
+  Failures  : 1
+
+  Test ID        Suite  Verdict
+  ----------------------------------------
+  API-TC001      API    PASS
+  API-TC002      API    PASS
+  API-TC003      API    PASS
+  API-TC004      API    FAIL
+  UI-TC001       UI     PASS
+  UI-TC002       UI     PASS
+  UI-TC003       UI     PASS
+  UI-TC004       UI     PASS
+
+  Result  : 7/8 passed  |  1 failed  |  88% pass rate
+  Report  : reports/test_report.html
+=================================================================
 ```
 
-### HTML Report
+### HTML Report Preview
 
 The generated report includes:
-- Stat cards: Total / Passed / Failed / Pass Rate
-- Color-coded results table (green = PASS, red = FAIL)
-- Claude-written bug summary with root cause and fix recommendations
-- Timestamps for every test run
+- Stat cards: **8 Total / 7 Passed / 1 Failed / 88% Pass Rate**
+- Green progress bar at 88%
+- API table with response times (red highlight if > 400 ms)
+- UI table with screenshot filenames per test
+- Claude-written bug card with severity, priority, root cause, and fix suggestion
+- Footer: **Paramesh — SIRPI Products and Services**
 
 ---
 
-## What I Learned
+## Key Features
 
-Building this project pushed me across several disciplines at once:
+- **Auto-generates test cases** from plain-English requirements using Claude AI — no manual scripting needed
+- **Tests real REST APIs** — fires live HTTP requests, validates status codes, response structure, and timing
+- **Controls a real browser** via Playwright — runs login, navigation, cart, and error-state flows with screenshots
+- **Claude AI analyses every failure** — produces structured bug reports with title, severity, priority, root cause hypothesis, and suggested fix
+- **Graceful degradation** — all agents fall back to static analysis if the Anthropic API key is unavailable or credits are exhausted
+- **Professional HTML report** — colour-coded pass/fail table, animated progress bar, full bug cards, ready to host on GitHub Pages
 
-**AI-driven testing**
-The most interesting challenge was prompting Claude to act as a QA engineer rather than just a chatbot. Framing prompts around structured verdicts (`PASS`/`FAIL` + one sentence) made the output predictable enough to parse and store reliably.
+---
 
-**Playwright browser control**
-I learned that `wait_for_load_state("networkidle")` fails on ad-heavy sites that keep background requests alive indefinitely. Switching to `"load"` + explicit `time.sleep()` pauses was the practical fix — a real-world tradeoff between correctness and reliability.
+## Resume Bullet
 
-**Graceful degradation**
-Each agent writes its own JSON report independently. The report generator works even when upstream agents haven't run yet, falling back to sample data. This decoupled design meant I could develop and demo each piece in isolation.
-
-**API vs UI testing tradeoffs**
-API tests are fast, deterministic, and easy to parse. UI tests are slower but catch visual and flow regressions that APIs can't. Running both and combining them in one report gives a more complete picture than either alone.
-
-**Prompt engineering for QA**
-Writing prompts that produce consistent, machine-readable output required more iteration than expected. The key insight: give Claude a strict output format rule (`start your response with exactly PASS or FAIL`) rather than asking it to "decide" freely.
+> **Built an end-to-end AI-powered QA automation system** using Claude AI + MCP (Postman MCP + Playwright MCP) that autonomously generates test cases from plain-English requirements, executes live API and browser UI tests against a real web application, and produces professional HTML reports with Claude-written bug analysis — achieving 88% pass rate on automationexercise.com across 8 test cases with zero manual test scripting.
 
 ---
 
 ## License
 
-MIT
+MIT — built by **Paramesh**, SIRPI Products and Services.

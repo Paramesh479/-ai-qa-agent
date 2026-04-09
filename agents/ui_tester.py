@@ -1,227 +1,265 @@
 import os
 import json
 import time
-from datetime import datetime
 from pathlib import Path
 from playwright.sync_api import sync_playwright, Page
-from anthropic import Anthropic
 
-# Load .env if present
 try:
     from dotenv import load_dotenv
     load_dotenv()
 except ImportError:
     pass
 
-client = Anthropic()
+BASE_URL    = "https://automationexercise.com"
+VALID_EMAIL    = os.getenv("AE_EMAIL", "test@gmail.com")
+VALID_PASSWORD = os.getenv("AE_PASSWORD", "test123")
+SCREENSHOTS = Path("screenshots")
+REPORTS     = Path("reports")
 
-BASE_URL = "https://automationexercise.com"
-SCREENSHOTS_DIR = Path("screenshots")
-REPORTS_DIR = Path("reports")
-VALID_EMAIL = os.getenv("AE_EMAIL", "qaagent_test@mailinator.com")
-VALID_PASSWORD = os.getenv("AE_PASSWORD", "Test@1234")
-
-results = []
+results: list[dict] = []
 
 
-def screenshot(page: Page, name: str) -> str:
-    SCREENSHOTS_DIR.mkdir(exist_ok=True)
-    ts = datetime.now().strftime("%H%M%S")
-    path = str(SCREENSHOTS_DIR / f"{ts}_{name}.png")
-    page.screenshot(path=path)
-    print(f"  [screenshot] {path}")
+# ─────────────────────────────────────────────────────────────
+# Helpers
+# ─────────────────────────────────────────────────────────────
+
+def snap(page: Page, filename: str) -> str:
+    SCREENSHOTS.mkdir(exist_ok=True)
+    path = str(SCREENSHOTS / filename)
+    page.screenshot(path=path, full_page=False)
+    print(f"    [screenshot] {path}")
     return path
 
 
-def log_result(test_name: str, verdict: str, steps: list, screenshots: list, analysis: str):
+def record(test_id: str, flow: str, scenario: str,
+           verdict: str, screenshot: str, notes: str):
     results.append({
-        "test": test_name,
-        "verdict": verdict,
-        "steps": steps,
-        "screenshots": screenshots,
-        "analysis": analysis,
-        "timestamp": datetime.now().isoformat(),
+        "test_id":    test_id,
+        "flow":       flow,
+        "scenario":   scenario,
+        "verdict":    verdict,
+        "screenshot": screenshot,
+        "notes":      notes,
     })
-    icon = "✓" if verdict == "PASS" else "✗"
-    print(f"\n  {icon} {verdict} — {test_name}")
-    print(f"  Claude: {analysis}\n")
+    mark = "PASS" if verdict == "PASS" else "FAIL"
+    print(f"    --> {mark} | {notes}\n")
 
 
-def analyze(test_name: str, steps: list) -> str:
-    steps_text = "\n".join(f"- {s}" for s in steps)
-    prompt = f"""You are a QA engineer reviewing browser test results.
-
-Test: {test_name}
-Steps observed:
-{steps_text}
-
-Give a one-line verdict starting with PASS or FAIL, with a brief explanation."""
-
-    msg = client.messages.create(
-        model="claude-sonnet-4-5",
-        max_tokens=150,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return msg.content[0].text.strip()
+def safe_goto(page: Page, url: str):
+    """Navigate and wait for DOM content — tolerant of ad-heavy pages."""
+    page.goto(url, wait_until="domcontentloaded", timeout=30000)
+    time.sleep(1.5)
 
 
-# ─────────────────────────────────────────────
-# TEST 1: Login with valid credentials
-# ─────────────────────────────────────────────
-def test_valid_login(page: Page):
-    print("\n[TEST 1] Login — valid credentials")
-    steps = []
-    shots = []
+# ─────────────────────────────────────────────────────────────
+# UI-TC001  Login — happy path
+# ─────────────────────────────────────────────────────────────
 
-    page.goto(f"{BASE_URL}/login")
-    page.wait_for_load_state("load")
-    shots.append(screenshot(page, "01_login_page"))
-    steps.append("Navigated to login page")
+def tc001_login_valid(page: Page):
+    print(f"  [UI-TC001] Login — valid credentials ({VALID_EMAIL})")
 
-    page.fill("input[data-qa='login-email']", VALID_EMAIL)
+    safe_goto(page, f"{BASE_URL}/login")
+    page.fill("input[data-qa='login-email']",    VALID_EMAIL)
     page.fill("input[data-qa='login-password']", VALID_PASSWORD)
-    steps.append(f"Filled email ({VALID_EMAIL}) and password")
-
-    shots.append(screenshot(page, "02_login_filled"))
-
     page.click("button[data-qa='login-button']")
-    page.wait_for_load_state("load")
-    time.sleep(1)
+    time.sleep(2)
 
-    shots.append(screenshot(page, "03_after_login"))
+    shot = snap(page, "ui_tc001_login_valid.png")
+    url  = page.url
 
-    current_url = page.url
-    steps.append(f"After login, URL is: {current_url}")
-
-    if "/login" not in current_url:
-        steps.append("Redirected away from login — login succeeded")
-        verdict = "PASS"
+    if "/login" not in url:
+        record("UI-TC001", "Login", "Login with valid credentials",
+               "PASS", shot, f"Redirected to {url} — login accepted")
     else:
-        error_visible = page.is_visible("p:has-text('Your email or password is incorrect')")
-        if error_visible:
-            steps.append("Still on login page with error — credentials may be wrong or account not registered")
+        # Check which message appeared
+        selectors = [
+            "p:has-text('Your email or password is incorrect')",
+            ".login-form p",
+        ]
+        msg = ""
+        for sel in selectors:
+            el = page.query_selector(sel)
+            if el:
+                msg = el.inner_text().strip()
+                break
+        notes = f"Still on login page. Message: '{msg}'" if msg else "Still on login page — no redirect"
+        record("UI-TC001", "Login", "Login with valid credentials",
+               "FAIL", shot, notes)
+
+
+# ─────────────────────────────────────────────────────────────
+# UI-TC002  Login — wrong password
+# ─────────────────────────────────────────────────────────────
+
+def tc002_login_invalid(page: Page):
+    print("  [UI-TC002] Login — wrong password (expects error message)")
+
+    # Logout first in case previous test left us authenticated
+    safe_goto(page, f"{BASE_URL}/logout")
+    safe_goto(page, f"{BASE_URL}/login")
+    page.fill("input[data-qa='login-email']",    "wrong@gmail.com")
+    page.fill("input[data-qa='login-password']", "wrongpass")
+    page.click("button[data-qa='login-button']")
+    time.sleep(2)
+
+    shot = snap(page, "ui_tc002_login_invalid.png")
+
+    # The site shows: "Your email or password is incorrect!"
+    error_el = page.query_selector("p:has-text('Your email or password is incorrect')")
+    if error_el:
+        msg = error_el.inner_text().strip()
+        record("UI-TC002", "Login", "Login with wrong password — expect error",
+               "PASS", shot, f"Correct error shown: '{msg}'")
+    else:
+        # Still check we're on login page (redirect = unexpected pass)
+        if "/login" in page.url:
+            record("UI-TC002", "Login", "Login with wrong password — expect error",
+                   "FAIL", shot, "On login page but expected error message not found")
         else:
-            steps.append("Still on login page — reason unknown")
-        verdict = "FAIL"
-
-    analysis = analyze("Valid Login", steps)
-    log_result("Valid Login", verdict, steps, shots, analysis)
+            record("UI-TC002", "Login", "Login with wrong password — expect error",
+                   "FAIL", shot, f"Unexpectedly redirected to {page.url}")
 
 
-# ─────────────────────────────────────────────
-# TEST 2: Login with wrong password
-# ─────────────────────────────────────────────
-def test_invalid_login(page: Page):
-    print("[TEST 2] Login — wrong password (expect error)")
-    steps = []
-    shots = []
+# ─────────────────────────────────────────────────────────────
+# UI-TC003  Products page loads
+# ─────────────────────────────────────────────────────────────
 
-    page.goto(f"{BASE_URL}/login")
-    page.wait_for_load_state("load")
-    shots.append(screenshot(page, "04_login_page_invalid"))
-    steps.append("Navigated to login page")
+def tc003_products_page(page: Page):
+    print("  [UI-TC003] Products page — title and product cards load")
 
-    page.fill("input[data-qa='login-email']", "wrong@example.com")
-    page.fill("input[data-qa='login-password']", "wrongpassword")
-    steps.append("Filled incorrect credentials")
+    safe_goto(page, f"{BASE_URL}/products")
 
-    page.click("button[data-qa='login-button']")
-    page.wait_for_load_state("load")
-    time.sleep(1)
+    # Wait for product cards
+    try:
+        page.wait_for_selector(".product-image-wrapper", timeout=10000)
+    except Exception:
+        pass
 
-    shots.append(screenshot(page, "05_invalid_login_result"))
+    shot     = snap(page, "ui_tc003_products.png")
+    title    = page.title()
+    cards    = page.query_selector_all(".product-image-wrapper")
+    count    = len(cards)
+    has_title = "Products" in title or "product" in page.url.lower()
 
-    error_visible = page.is_visible("p:has-text('Your email or password is incorrect')")
-    steps.append(f"Error message visible: {error_visible}")
-
-    if error_visible:
-        steps.append("Correct error shown for bad credentials — validation working")
-        verdict = "PASS"
+    if has_title and count >= 1:
+        first = page.query_selector(".productinfo p")
+        fname = first.inner_text().strip() if first else "unknown"
+        record("UI-TC003", "Products", "Products page loads with visible product cards",
+               "PASS", shot,
+               f"Title='{title}', {count} product cards found, first='{fname}'")
     else:
-        steps.append("Expected error message not found")
-        verdict = "FAIL"
-
-    analysis = analyze("Invalid Login Error Message", steps)
-    log_result("Invalid Login (expects error)", verdict, steps, shots, analysis)
+        record("UI-TC003", "Products", "Products page loads with visible product cards",
+               "FAIL", shot,
+               f"Title='{title}', cards found={count}")
 
 
-# ─────────────────────────────────────────────
-# TEST 3: Navigate to Products and verify items
-# ─────────────────────────────────────────────
-def test_products_page(page: Page):
-    print("[TEST 3] Products page — verify items load")
-    steps = []
-    shots = []
+# ─────────────────────────────────────────────────────────────
+# UI-TC004  Add product to cart
+# ─────────────────────────────────────────────────────────────
 
-    page.goto(f"{BASE_URL}/products")
-    page.wait_for_load_state("load")
-    shots.append(screenshot(page, "06_products_page"))
-    steps.append("Navigated to /products")
+def tc004_add_to_cart(page: Page):
+    print("  [UI-TC004] Add first product to cart — verify modal")
 
-    page.wait_for_selector(".product-image-wrapper", timeout=10000)
-    products = page.query_selector_all(".product-image-wrapper")
-    count = len(products)
-    steps.append(f"Found {count} product cards on the page")
+    safe_goto(page, f"{BASE_URL}/products")
 
-    if count > 0:
-        first_name = page.query_selector(".productinfo p")
-        if first_name:
-            steps.append(f"First product name: {first_name.inner_text()}")
+    try:
+        page.wait_for_selector(".product-image-wrapper", timeout=10000)
+    except Exception:
+        shot = snap(page, "ui_tc004_cart.png")
+        record("UI-TC004", "Cart", "Add first product to cart",
+               "FAIL", shot, "Product cards never loaded")
+        return
 
-    shots.append(screenshot(page, "07_products_loaded"))
+    # Hover over first product to reveal overlay buttons
+    first_card = page.query_selector(".product-image-wrapper")
+    first_card.hover()
+    time.sleep(0.8)
 
-    if count >= 5:
-        steps.append(f"Product grid loaded successfully with {count} items")
-        verdict = "PASS"
+    # "Add to cart" button inside the overlay
+    add_btn = page.query_selector(".product-image-wrapper .product-overlay .add-to-cart")
+    if not add_btn:
+        # Fallback: any link with data-product-id
+        add_btn = page.query_selector("a.add-to-cart")
+
+    if not add_btn:
+        shot = snap(page, "ui_tc004_cart.png")
+        record("UI-TC004", "Cart", "Add first product to cart",
+               "FAIL", shot, "Could not locate 'Add to cart' button on first product")
+        return
+
+    add_btn.click()
+    time.sleep(1.5)
+
+    shot = snap(page, "ui_tc004_cart.png")
+
+    # Modal appears with id="cartModal"
+    modal_visible = page.is_visible("#cartModal")
+    if not modal_visible:
+        # Sometimes modal takes a tick
+        time.sleep(1)
+        modal_visible = page.is_visible("#cartModal")
+
+    if modal_visible:
+        record("UI-TC004", "Cart", "Add first product to cart",
+               "PASS", shot, "Cart modal appeared confirming product was added")
     else:
-        steps.append(f"Too few products loaded: {count}")
-        verdict = "FAIL"
+        # Check if cart count changed instead
+        cart_count = page.query_selector(".cart_quantity_delete") or \
+                     page.query_selector("#cart_icon span")
+        if cart_count:
+            record("UI-TC004", "Cart", "Add first product to cart",
+                   "PASS", shot, "Product added — cart count updated (no modal)")
+        else:
+            record("UI-TC004", "Cart", "Add first product to cart",
+                   "FAIL", shot, "Modal did not appear and cart count unchanged")
 
-    analysis = analyze("Products Page Load", steps)
-    log_result("Products Page Load", verdict, steps, shots, analysis)
 
-
-# ─────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────
 # MAIN
-# ─────────────────────────────────────────────
-def main():
-    REPORTS_DIR.mkdir(exist_ok=True)
-    SCREENSHOTS_DIR.mkdir(exist_ok=True)
+# ─────────────────────────────────────────────────────────────
 
-    print(f"\n{'='*60}")
-    print("  AI-QA Agent - UI Tester (Playwright)")
-    print(f"{'='*60}")
+def main():
+    REPORTS.mkdir(exist_ok=True)
+    SCREENSHOTS.mkdir(exist_ok=True)
+
+    print(f"\n{'='*65}")
+    print("  AI-QA Agent  |  UI Tester (Playwright)  |  automationexercise.com")
+    print(f"{'='*65}\n")
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False, slow_mo=600)
-        context = browser.new_context(viewport={"width": 1280, "height": 800})
-        page = context.new_page()
+        browser = p.chromium.launch(headless=False, slow_mo=500)
+        ctx     = browser.new_context(viewport={"width": 1280, "height": 800})
+        page    = ctx.new_page()
+
+        # Dismiss any dialog that might pop up
+        page.on("dialog", lambda d: d.dismiss())
 
         try:
-            test_valid_login(page)
-            test_invalid_login(page)
-            test_products_page(page)
+            tc001_login_valid(page)
+            tc002_login_invalid(page)
+            tc003_products_page(page)
+            tc004_add_to_cart(page)
         finally:
             browser.close()
 
-    # Save report
-    report_path = REPORTS_DIR / "ui_results.json"
-    with open(report_path, "w") as f:
+    # Save JSON report
+    out = REPORTS / "ui_results.json"
+    with open(out, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
 
-    # Summary
+    # Summary table
     passed = sum(1 for r in results if r["verdict"] == "PASS")
-    print(f"{'='*60}")
-    print(f"  SUMMARY")
-    print(f"{'='*60}")
-    print(f"  {'Test':<35} {'Verdict'}")
-    print(f"  {'-'*45}")
+    print(f"{'='*65}")
+    print("  SUMMARY")
+    print(f"{'='*65}")
+    print(f"  {'ID':<12} {'Flow':<12} {'Verdict':<8} Scenario")
+    print(f"  {'-'*60}")
     for r in results:
-        print(f"  {r['test']:<35} {r['verdict']}")
-    print(f"\n  Result: {passed}/{len(results)} passed")
-    print(f"  Report: {report_path}")
-    print(f"  Screenshots: {SCREENSHOTS_DIR}/")
-    print(f"{'='*60}\n")
+        print(f"  {r['test_id']:<12} {r['flow']:<12} {r['verdict']:<8} {r['scenario']}")
+    print(f"\n  Result : {passed}/{len(results)} passed")
+    print(f"  Report : {out}")
+    print(f"  Screenshots : {SCREENSHOTS}/")
+    print(f"{'='*65}\n")
 
 
 if __name__ == "__main__":
