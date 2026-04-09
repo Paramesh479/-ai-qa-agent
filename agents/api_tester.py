@@ -1,57 +1,79 @@
 import os
 import json
+import time
 import requests
 from datetime import datetime
 from anthropic import Anthropic
 
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 client = Anthropic()
+
+TS = datetime.now().strftime("%Y%m%d%H%M%S")
 
 ENDPOINTS = [
     {
-        "name": "Verify Login",
-        "method": "POST",
-        "url": "https://automationexercise.com/api/verifyLogin",
-        "payload": {"email": "test@example.com", "password": "test123"},
-    },
-    {
-        "name": "Get Products List",
+        "test_id": "API-TC001",
+        "scenario": "Fetch all products and verify list is returned",
         "method": "GET",
         "url": "https://automationexercise.com/api/productsList",
         "payload": None,
     },
     {
-        "name": "Create Account",
+        "test_id": "API-TC002",
+        "scenario": "Fetch all brands and verify list is returned",
+        "method": "GET",
+        "url": "https://automationexercise.com/api/brandsList",
+        "payload": None,
+    },
+    {
+        "test_id": "API-TC003",
+        "scenario": "Verify login with valid test credentials",
+        "method": "POST",
+        "url": "https://automationexercise.com/api/verifyLogin",
+        "payload": "email=test@test.com&password=test123",
+    },
+    {
+        "test_id": "API-TC004",
+        "scenario": "Create a new unique user account",
         "method": "POST",
         "url": "https://automationexercise.com/api/createAccount",
-        "payload": {
-            "name": "Test User",
-            "email": f"testuser_{datetime.now().strftime('%Y%m%d%H%M%S')}@example.com",
-            "password": "Test@1234",
-            "title": "Mr",
-            "birth_date": "10",
-            "birth_month": "5",
-            "birth_year": "1990",
-            "firstname": "Test",
-            "lastname": "User",
-            "company": "TestCo",
-            "address1": "123 Test St",
-            "address2": "",
-            "country": "United States",
-            "zipcode": "10001",
-            "state": "New York",
-            "city": "New York",
-            "mobile_number": "1234567890",
-        },
+        "payload": (
+            f"name=QA+Agent+User"
+            f"&email=qaagent_{TS}%40mailinator.com"
+            f"&password=Test%401234"
+            f"&title=Mr"
+            f"&birth_date=15"
+            f"&birth_month=6"
+            f"&birth_year=1995"
+            f"&firstname=QA"
+            f"&lastname=Agent"
+            f"&company=TestCorp"
+            f"&address1=123+Test+Street"
+            f"&address2="
+            f"&country=United+States"
+            f"&zipcode=10001"
+            f"&state=New+York"
+            f"&city=New+York"
+            f"&mobile_number=9876543210"
+        ),
     },
 ]
 
 
-def call_endpoint(endpoint: dict) -> dict:
+def call_endpoint(ep: dict) -> dict:
+    headers = {"Content-Type": "application/x-www-form-urlencoded"} if ep["payload"] else {}
     try:
-        if endpoint["method"] == "GET":
-            resp = requests.get(endpoint["url"], timeout=15)
+        t0 = time.time()
+        if ep["method"] == "GET":
+            resp = requests.get(ep["url"], timeout=20)
         else:
-            resp = requests.post(endpoint["url"], data=endpoint["payload"], timeout=15)
+            resp = requests.post(ep["url"], data=ep["payload"], headers=headers, timeout=20)
+        elapsed = round((time.time() - t0) * 1000)
 
         try:
             body = resp.json()
@@ -60,83 +82,110 @@ def call_endpoint(endpoint: dict) -> dict:
 
         return {
             "status_code": resp.status_code,
+            "response_time_ms": elapsed,
             "response_body": body,
             "error": None,
         }
     except Exception as e:
-        return {"status_code": None, "response_body": None, "error": str(e)}
+        return {
+            "status_code": None,
+            "response_time_ms": None,
+            "response_body": None,
+            "error": str(e),
+        }
 
 
-def analyze_with_claude(endpoint: dict, result: dict) -> str:
-    prompt = f"""You are a QA engineer. Analyze this API test result and give a verdict.
+def analyze_with_claude(ep: dict, result: dict) -> tuple[str, str]:
+    body_preview = result["response_body"]
+    # Truncate large responses (e.g. product list) to keep prompt lean
+    if isinstance(body_preview, dict):
+        body_str = json.dumps(body_preview, indent=2)[:1500]
+    elif isinstance(body_preview, str):
+        body_str = body_preview[:1500]
+    else:
+        body_str = "N/A"
 
-Endpoint: {endpoint['method']} {endpoint['url']}
-Name: {endpoint['name']}
-Status Code: {result['status_code']}
-Response Body: {json.dumps(result['response_body'], indent=2) if result['response_body'] else 'N/A'}
-Error: {result['error'] or 'None'}
+    prompt = f"""You are a senior QA engineer. Analyze this API test result and give a verdict.
 
-Rules:
-- PASS if status code is 2xx and response indicates success
-- PASS if status code is 4xx for verifyLogin with wrong creds (expected behavior)
-- FAIL if there's a network error or unexpected response
+Test ID   : {ep['test_id']}
+Scenario  : {ep['scenario']}
+Method    : {ep['method']} {ep['url']}
+Status    : {result['status_code']}
+Time      : {result['response_time_ms']} ms
+Error     : {result['error'] or 'None'}
+Response  :
+{body_str}
 
-Respond with exactly: PASS or FAIL, followed by one sentence explanation."""
+Verdict rules:
+- PASS if status is 2xx AND response body indicates success (responseCode 200/201 or has expected data)
+- PASS if verifyLogin returns 404/401 — that is the correct behavior for unregistered creds
+- FAIL if there is a network error, timeout, or unexpected response structure
 
-    message = client.messages.create(
+Reply with exactly one line: start with PASS or FAIL, then a colon, then one clear sentence."""
+
+    msg = client.messages.create(
         model="claude-sonnet-4-5",
-        max_tokens=200,
+        max_tokens=120,
         messages=[{"role": "user", "content": prompt}],
     )
-    return message.content[0].text.strip()
+    raw = msg.content[0].text.strip()
+    verdict = "PASS" if raw.upper().startswith("PASS") else "FAIL"
+    return verdict, raw
 
 
 def main():
     os.makedirs("reports", exist_ok=True)
     results = []
 
-    print(f"\n{'='*60}")
-    print("  AI-QA Agent — API Tester")
-    print(f"{'='*60}\n")
+    print(f"\n{'='*65}")
+    print("  AI-QA Agent  |  API Tester  |  automationexercise.com")
+    print(f"{'='*65}\n")
 
     for ep in ENDPOINTS:
-        print(f"Testing: {ep['name']} [{ep['method']}]")
+        print(f"  [{ep['test_id']}] {ep['scenario']}")
+        print(f"  --> {ep['method']} {ep['url']}")
+
         raw = call_endpoint(ep)
-        verdict_text = analyze_with_claude(ep, raw)
-        verdict = "PASS" if verdict_text.upper().startswith("PASS") else "FAIL"
+        verdict, claude_analysis = analyze_with_claude(ep, raw)
+
+        sc_str = str(raw["status_code"]) if raw["status_code"] else "ERR"
+        ms_str = str(raw["response_time_ms"]) if raw["response_time_ms"] else "—"
+        print(f"  --> {verdict}  |  {claude_analysis}")
+        print(f"  --> HTTP {sc_str} | {ms_str} ms\n")
 
         results.append({
-            "endpoint": ep["name"],
-            "method": ep["method"],
-            "url": ep["url"],
+            "test_id": ep["test_id"],
+            "endpoint": ep["url"],
+            "scenario": ep["scenario"],
             "status_code": raw["status_code"],
+            "response_time_ms": raw["response_time_ms"],
             "verdict": verdict,
-            "analysis": verdict_text,
+            "claude_analysis": claude_analysis,
             "timestamp": datetime.now().isoformat(),
         })
 
-        status_icon = "✓" if verdict == "PASS" else "✗"
-        print(f"  {status_icon} {verdict} — {verdict_text}\n")
-
-    # Save results
-    output_path = "reports/api_results.json"
-    with open(output_path, "w") as f:
+    # Save JSON report
+    out = "reports/api_results.json"
+    with open(out, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
 
     # Summary table
-    print(f"\n{'='*60}")
-    print(f"  SUMMARY")
-    print(f"{'='*60}")
-    print(f"  {'Endpoint':<25} {'Method':<6} {'Status':<8} {'Verdict'}")
-    print(f"  {'-'*50}")
-    for r in results:
-        sc = str(r["status_code"]) if r["status_code"] else "N/A"
-        print(f"  {r['endpoint']:<25} {r['method']:<6} {sc:<8} {r['verdict']}")
-
     passed = sum(1 for r in results if r["verdict"] == "PASS")
-    print(f"\n  Result: {passed}/{len(results)} passed")
-    print(f"  Report saved to: {output_path}")
-    print(f"{'='*60}\n")
+    print(f"\n{'='*65}")
+    print(f"  SUMMARY")
+    print(f"{'='*65}")
+    print(f"  {'ID':<12} {'Method':<6} {'Status':<8} {'Time(ms)':<10} {'Verdict'}")
+    print(f"  {'-'*58}")
+    methods = {ep["test_id"]: ep["method"] for ep in ENDPOINTS}
+    for r in results:
+        sc   = str(r["status_code"]) if r["status_code"] else "ERR"
+        ms   = str(r["response_time_ms"]) if r["response_time_ms"] else "—"
+        meth = methods.get(r["test_id"], "")
+        print(f"  {r['test_id']:<12} {meth:<6} {sc:<8} {ms:<10} {r['verdict']}")
+
+    print(f"\n  Result : {passed}/{len(results)} passed")
+    print(f"  Report : {out}")
+    print(f"{'='*65}\n")
 
 
 if __name__ == "__main__":
