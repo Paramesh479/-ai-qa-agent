@@ -227,7 +227,7 @@ The generated report includes:
 - API table with response times (red highlight if > 400 ms)
 - UI table with screenshot filenames per test
 - Claude-written bug card with severity, priority, root cause, and fix suggestion
-- Footer: **Paramesh — SIRPI Products and Services**
+
 
 ---
 
